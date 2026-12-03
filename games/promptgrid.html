@@ -6,18 +6,18 @@
 <title>Prompt → To-Do App Grid</title>
 <style>
   :root {
-    --bg: #e9edf5;
-    --ink: #1f2937;
-    --muted: #5b6678;
-    --line: #b9c3d4;
-    --cell: #f8fafd;
-    --start: #b9e4c6;
-    --start-line: #3f9b5d;
-    --end: #ffd59a;
-    --end-line: #d98a1c;
+    --bg: #f4faf9;
+    --ink: #22373b;
+    --muted: #4d6468;
+    --line: #c7dcdd;
+    --cell: #fffbf6;
+    --start: #dff3f2;
+    --start-line: #42a6ac;
+    --end: #fae4cb;
+    --end-line: #e48f38;
     --path: #c7d9fb;
     --path-line: #2f6fe0;
-    --accent: #2f6fe0;
+    --accent: #24676c;
   }
   * { box-sizing: border-box; }
   body {
@@ -68,8 +68,8 @@
     font-size: 0.7rem; color: var(--muted); font-variant-numeric: tabular-nums;
     pointer-events: none;
   }
-  .start .coord { color: #2a7a45; }
-  .end .coord { color: #a5640c; }
+  .start .coord { color: #24676c; }
+  .end .coord { color: #7a491b; }
   .step {
     position: absolute; top: 5px; right: 6px; z-index: 3;
     font-size: 0.7rem; font-weight: 700; color: #fff; background: var(--accent);
@@ -93,8 +93,8 @@
     display: block; font-size: 0.68rem; font-weight: 700; letter-spacing: .04em;
     text-transform: uppercase; margin-bottom: 4px;
   }
-  .start .fixed .tag { color: #2a7a45; }
-  .end .fixed .tag { color: #a5640c; }
+  .start .fixed .tag { color: #24676c; }
+  .end .fixed .tag { color: #7a491b; }
 
   .picking .cell { cursor: pointer; }
   .picking .cell:hover { border-color: var(--accent); }
@@ -106,7 +106,7 @@
   .panel-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
   .panel-head h2 { font-size: 1rem; margin: 0; font-weight: 600; }
   .name { min-width: 200px; }
-  .toast { color: #2a7a45; font-size: 0.82rem; font-weight: 600; }
+  .toast { color: #24676c; font-size: 0.82rem; font-weight: 600; }
 
   ol.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
   ol.steps li {
@@ -124,10 +124,10 @@
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   }
   .card {
-    background: #f4f7fc; border: 1px solid var(--line); border-radius: 12px; padding: 12px;
+    background: #fff8ef; border: 1px solid var(--line); border-radius: 12px; padding: 12px;
     display: flex; flex-direction: column; gap: 10px;
   }
-  .card.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(47,111,224,.18); }
+  .card.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(66,166,172,.18); }
   .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .card-head b { font-size: 0.95rem; word-break: break-word; }
   .card-head span { color: var(--muted); font-size: 0.78rem; white-space: nowrap; }
