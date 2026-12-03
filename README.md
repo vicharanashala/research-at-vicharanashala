@@ -1,3 +1,7 @@
 # research-at-vicharanashala
 
-Repository for research at Vicharanashala.
+Research publications, experiments, and interactive demonstrations from Vicharanashala.
+
+## Website
+
+The project site is published with GitHub Pages.

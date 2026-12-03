@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prompt → To-Do App Grid</title>
+<style>
+  :root {
+    --bg: #e9edf5;
+    --ink: #1f2937;
+    --muted: #5b6678;
+    --line: #b9c3d4;
+    --cell: #f8fafd;
+    --start: #b9e4c6;
+    --start-line: #3f9b5d;
+    --end: #ffd59a;
+    --end-line: #d98a1c;
+    --path: #c7d9fb;
+    --path-line: #2f6fe0;
+    --accent: #2f6fe0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    background: var(--bg); color: var(--ink);
+  }
+  .wrap { max-width: 1000px; margin: 0 auto; }
+
+  .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+  button, select, .name {
+    font: inherit; font-size: 0.88rem;
+    padding: 6px 12px; border-radius: 8px;
+    border: 1px solid var(--line); background: #fff; color: var(--ink);
+  }
+  button, select { cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.on, button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.small { font-size: 0.8rem; padding: 4px 10px; }
+  .spacer { flex: 1; }
+
+  .board { position: relative; }
+  .grid { display: grid; gap: 8px; }
+  .arrows {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; overflow: visible; z-index: 2;
+  }
+  .arrows line { stroke: var(--accent); stroke-width: 3; stroke-linecap: round; opacity: 0.6; }
+  .arrows path { fill: var(--accent); opacity: 0.8; }
+
+  .cell {
+    position: relative;
+    background: var(--cell);
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    aspect-ratio: 1 / 1;
+    display: flex;
+    transition: background .15s, border-color .15s;
+  }
+  .cell.start { background: var(--start); border-color: var(--start-line); }
+  .cell.end   { background: var(--end);   border-color: var(--end-line); }
+  .cell.onpath { border-color: var(--path-line); border-width: 2.5px; }
+  .cell.onpath:not(.start):not(.end) { background: var(--path); }
+  .cell:focus-within { border-color: var(--accent); }
+
+  .coord {
+    position: absolute; top: 6px; left: 8px;
+    font-size: 0.7rem; color: var(--muted); font-variant-numeric: tabular-nums;
+    pointer-events: none;
+  }
+  .start .coord { color: #2a7a45; }
+  .end .coord { color: #a5640c; }
+  .step {
+    position: absolute; top: 5px; right: 6px; z-index: 3;
+    font-size: 0.7rem; font-weight: 700; color: #fff; background: var(--accent);
+    border-radius: 999px; min-width: 20px; height: 20px; padding: 0 6px;
+    display: none; align-items: center; justify-content: center;
+  }
+  .onpath .step { display: inline-flex; }
+
+  textarea {
+    flex: 1; width: 100%; height: 100%; resize: none;
+    border: none; background: transparent; outline: none;
+    font: inherit; font-size: 0.85rem; line-height: 1.35; color: var(--ink);
+    padding: 24px 10px 10px;
+  }
+  .fixed {
+    flex: 1; padding: 26px 10px 10px;
+    font-size: 0.85rem; line-height: 1.35; font-weight: 500;
+    overflow: auto; cursor: default;
+  }
+  .fixed .tag {
+    display: block; font-size: 0.68rem; font-weight: 700; letter-spacing: .04em;
+    text-transform: uppercase; margin-bottom: 4px;
+  }
+  .start .fixed .tag { color: #2a7a45; }
+  .end .fixed .tag { color: #a5640c; }
+
+  .picking .cell { cursor: pointer; }
+  .picking .cell:hover { border-color: var(--accent); }
+  .picking textarea, .picking .fixed { pointer-events: none; }
+
+  .note { color: var(--muted); font-size: 0.82rem; margin-top: 8px; min-height: 1em; }
+
+  section.panel { margin-top: 18px; }
+  .panel-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .panel-head h2 { font-size: 1rem; margin: 0; font-weight: 600; }
+  .name { min-width: 200px; }
+  .toast { color: #2a7a45; font-size: 0.82rem; font-weight: 600; }
+
+  ol.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  ol.steps li {
+    display: grid; grid-template-columns: 62px 48px 1fr; gap: 10px; align-items: start;
+    background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px;
+    font-size: 0.88rem;
+  }
+  ol.steps .n { font-weight: 700; color: var(--accent); }
+  ol.steps .c { color: var(--muted); font-variant-numeric: tabular-nums; }
+  ol.steps .t { white-space: pre-wrap; word-break: break-word; }
+  ol.steps .t.empty { color: var(--muted); font-style: italic; }
+
+  .saved-grid {
+    display: grid; gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  }
+  .card {
+    background: #f4f7fc; border: 1px solid var(--line); border-radius: 12px; padding: 12px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .card.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(47,111,224,.18); }
+  .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .card-head b { font-size: 0.95rem; word-break: break-word; }
+  .card-head span { color: var(--muted); font-size: 0.78rem; white-space: nowrap; }
+  .card ol.steps li { grid-template-columns: 52px 1fr; padding: 7px 10px; font-size: 0.82rem; }
+  .card ol.steps .c { display: none; }
+  .card-actions { display: flex; gap: 6px; }
+  .hidden { display: none !important; }
+  .credit {
+    margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--line);
+    text-align: center; color: var(--muted); font-size: 0.85rem;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="toolbar">
+    <button id="pathBtn">Mark path</button>
+    <button id="clearPath">Clear path</button>
+    <button id="clearAll">Clear all</button>
+    <span class="spacer"></span>
+    <select id="size" title="Grid size">
+      <option value="5">0,0 → 4,4</option>
+      <option value="4">0,0 → 3,3</option>
+    </select>
+  </div>
+
+  <div class="board" id="board">
+    <div class="grid" id="grid"></div>
+    <svg class="arrows" id="arrows"></svg>
+  </div>
+  <div class="note" id="note"></div>
+
+  <section class="panel hidden" id="current">
+    <div class="panel-head">
+      <h2>Your steps</h2>
+      <span class="spacer"></span>
+      <input class="name" id="pathName" placeholder="Name this path, e.g. User-first">
+      <button class="primary" id="saveBtn">Save path</button>
+      <button id="copyBtn">Copy prompts</button>
+      <span class="toast" id="toast"></span>
+    </div>
+    <ol class="steps" id="stepList"></ol>
+  </section>
+
+  <section class="panel hidden" id="savedPanel">
+    <div class="panel-head"><h2>Saved paths</h2></div>
+    <div class="saved-grid" id="savedGrid"></div>
+  </section>
+
+  <footer class="credit">Idea &amp; Design by Prakash Hegade</footer>
+
+</div>
+
+<script>
+(function () {
+  const KEY = "prompt-todo-grid-v4";
+  try { ["prompt-todo-grid-v1","prompt-todo-grid-v2","prompt-todo-grid-v3"].forEach(k => localStorage.removeItem(k)); } catch (e) {}
+  const START_PROMPT = "I want to build a simple to-do application.";
+  const FINAL_PROMPT = "Now build this to-do application using everything we've decided.";
+
+  const $ = id => document.getElementById(id);
+  const gridEl = $("grid"), svg = $("arrows"), board = $("board");
+  const pathBtn = $("pathBtn"), sizeSel = $("size"), note = $("note");
+  let picking = false;
+  let activeSaved = null; // index of saved path currently loaded
+
+  let state = load() || { size: 5, cells: {}, path: [], done: false, saved: [] };
+  if (!Array.isArray(state.saved)) state.saved = [];
+  sizeSel.value = String(state.size);
+
+  function load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+  // Coordinates are (x, y): x = column from left, y = row from bottom.
+  const key = (x, y) => x + "," + y;
+  const parse = id => id.split(",").map(Number);
+  const isStart = (x, y) => x === 0 && y === 0;
+  const isEnd = (x, y, size = state.size) => x === size - 1 && y === size - 1;
+
+  function fixedText(x, y, size = state.size) {
+    if (isStart(x, y)) return { tag: "Starter prompt", text: START_PROMPT };
+    if (isEnd(x, y, size)) return { tag: "Final prompt", text: FINAL_PROMPT };
+    return null;
+  }
+  function cellText(id, size = state.size) {
+    const [x, y] = parse(id);
+    const f = fixedText(x, y, size);
+    return (f ? f.text : (state.cells[id] || "")).trim();
+  }
+
+  /* ---------- Grid ---------- */
+  function render() {
+    gridEl.style.gridTemplateColumns = `repeat(${state.size}, minmax(0, 1fr))`;
+    gridEl.classList.toggle("picking", picking);
+    gridEl.innerHTML = "";
+    for (let y = state.size - 1; y >= 0; y--) {
+      for (let x = 0; x < state.size; x++) {
+        const id = key(x, y);
+        const cell = document.createElement("div");
+        cell.dataset.id = id;
+        cell.className = "cell" + (isStart(x, y) ? " start" : "") + (isEnd(x, y) ? " end" : "");
+        const idx = state.path.indexOf(id);
+        if (idx > -1) cell.classList.add("onpath");
+        cell.innerHTML = `<span class="coord">${x},${y}</span><span class="step">${idx + 1}</span>`;
+
+        const fixed = fixedText(x, y);
+        if (fixed) {
+          const div = document.createElement("div");
+          div.className = "fixed";
+          div.innerHTML = `<span class="tag"></span><span class="txt"></span>`;
+          div.querySelector(".tag").textContent = fixed.tag;
+          div.querySelector(".txt").textContent = fixed.text;
+          cell.appendChild(div);
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = state.cells[id] || "";
+          ta.addEventListener("input", () => {
+            state.cells[id] = ta.value;
+            save();
+            renderPanels();
+          });
+          cell.appendChild(ta);
+        }
+
+        cell.addEventListener("click", () => {
+          if (!picking) return;
+          const i = state.path.indexOf(id);
+          if (i > -1) state.path.splice(i, 1); else state.path.push(id);
+          activeSaved = null;
+          save(); render();
+        });
+        gridEl.appendChild(cell);
+      }
+    }
+    drawArrows();
+    renderPanels();
+  }
+
+  /* ---------- Arrows ---------- */
+  function drawArrows() {
+    const b = board.getBoundingClientRect();
+    svg.setAttribute("viewBox", `0 0 ${b.width} ${b.height}`);
+    svg.innerHTML = `<defs><marker id="head" viewBox="0 0 10 10" refX="8" refY="5"
+      markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>`;
+    const centers = state.path.map(id => {
+      const el = gridEl.querySelector(`[data-id="${id}"]`);
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: r.left - b.left + r.width / 2, y: r.top - b.top + r.height / 2, s: r.width };
+    });
+    for (let i = 0; i < centers.length - 1; i++) {
+      const a = centers[i], c = centers[i + 1];
+      if (!a || !c) continue;
+      const dx = c.x - a.x, dy = c.y - a.y, len = Math.hypot(dx, dy);
+      if (!len) continue;
+      const trim = Math.min(a.s * 0.28, len / 3);
+      const ux = dx / len, uy = dy / len;
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      line.setAttribute("x1", a.x + ux * trim);
+      line.setAttribute("y1", a.y + uy * trim);
+      line.setAttribute("x2", c.x - ux * trim);
+      line.setAttribute("y2", c.y - uy * trim);
+      line.setAttribute("marker-end", "url(#head)");
+      svg.appendChild(line);
+    }
+  }
+  window.addEventListener("resize", drawArrows);
+
+  /* ---------- Steps + saved paths ---------- */
+  function stepItems(path, size, withCoord = true) {
+    const ol = document.createElement("ol");
+    ol.className = "steps";
+    path.forEach((id, i) => {
+      const li = document.createElement("li");
+      const text = cellText(id, size);
+      li.innerHTML = `<span class="n">Step ${i + 1}</span><span class="c">(${id})</span><span class="t${text ? "" : " empty"}"></span>`;
+      li.querySelector(".t").textContent = text || "Nothing written in this cell yet";
+      ol.appendChild(li);
+    });
+    return ol;
+  }
+
+  function renderPanels() {
+    // Note
+    if (picking) note.textContent = "Click cells in the order you want to go. Click a cell again to remove it.";
+    else if (!state.path.length) note.textContent = "Click “Mark path”, pick your cells in order, then click “Done” to see your steps.";
+    else note.textContent = "";
+
+    // Current steps
+    const showCurrent = state.done && !picking && state.path.length > 0;
+    $("current").classList.toggle("hidden", !showCurrent);
+    if (showCurrent) {
+      const list = $("stepList");
+      list.replaceWith(Object.assign(stepItems(state.path, state.size), { id: "stepList" }));
+    }
+
+    // Saved
+    const grid = $("savedGrid");
+    grid.innerHTML = "";
+    $("savedPanel").classList.toggle("hidden", state.saved.length === 0);
+    state.saved.forEach((sp, i) => {
+      const card = document.createElement("div");
+      card.className = "card" + (activeSaved === i ? " active" : "");
+      const head = document.createElement("div");
+      head.className = "card-head";
+      head.innerHTML = `<b></b><span>${sp.path.length} steps</span>`;
+      head.querySelector("b").textContent = sp.name;
+      const actions = document.createElement("div");
+      actions.className = "card-actions";
+      actions.innerHTML = `<button class="small" data-a="load">Show on grid</button>
+        <button class="small" data-a="copy">Copy prompts</button>
+        <button class="small" data-a="del">Delete</button>`;
+      actions.addEventListener("click", e => {
+        const a = e.target.dataset.a;
+        if (a === "load") loadSaved(i);
+        if (a === "copy") copyPrompts(sp.path, sp.size, e.target);
+        if (a === "del" && confirm(`Delete “${sp.name}”?`)) {
+          state.saved.splice(i, 1);
+          if (activeSaved === i) activeSaved = null;
+          else if (activeSaved > i) activeSaved--;
+          save(); renderPanels();
+        }
+      });
+      card.append(head, stepItems(sp.path, sp.size, false), actions);
+      grid.appendChild(card);
+    });
+  }
+
+  function loadSaved(i) {
+    const sp = state.saved[i];
+    if (picking) togglePicking();
+    state.size = sp.size;
+    sizeSel.value = String(sp.size);
+    state.path = sp.path.slice();
+    state.done = true;
+    activeSaved = i;
+    $("pathName").value = sp.name;
+    save(); render();
+    board.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  /* ---------- Copy ---------- */
+  function promptText(path, size) {
+    const lines = [];
+    let n = 0;
+    path.forEach(id => {
+      const t = cellText(id, size);
+      if (t) lines.push(`${++n}. ${t}`);
+    });
+    return lines.join("\n\n");
+  }
+  function copyPrompts(path, size, btn) {
+    const text = promptText(path, size);
+    const skipped = path.filter(id => !cellText(id, size)).length;
+    const done = () => {
+      const old = btn.textContent;
+      btn.textContent = skipped ? `Copied ✓ (${skipped} empty skipped)` : "Copied ✓";
+      setTimeout(() => btn.textContent = old, 1600);
+    };
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text) && done());
+    } else if (fallbackCopy(text)) done();
+  }
+  function fallbackCopy(text) {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) {}
+    ta.remove();
+    if (!ok) prompt("Copy your prompts:", text);
+    return true;
+  }
+
+  /* ---------- Controls ---------- */
+  function togglePicking() {
+    picking = !picking;
+    state.done = !picking;
+    pathBtn.classList.toggle("on", picking);
+    pathBtn.textContent = picking ? "Done" : "Mark path";
+    save(); render();
+  }
+  pathBtn.addEventListener("click", togglePicking);
+
+  $("clearPath").addEventListener("click", () => {
+    state.path = []; state.done = false; activeSaved = null;
+    $("pathName").value = "";
+    save(); render();
+  });
+
+  $("clearAll").addEventListener("click", () => {
+    if (!confirm("Clear every cell, the current path and all saved paths? This can't be undone.")) return;
+    if (picking) { picking = false; pathBtn.classList.remove("on"); pathBtn.textContent = "Mark path"; }
+    state = { size: state.size, cells: {}, path: [], done: false, saved: [] };
+    activeSaved = null;
+    $("pathName").value = "";
+    save(); render();
+  });
+
+  sizeSel.addEventListener("change", () => {
+    state.size = Number(sizeSel.value);
+    state.path = state.path.filter(id => parse(id).every(v => v < state.size));
+    activeSaved = null;
+    save(); render();
+  });
+
+  $("copyBtn").addEventListener("click", e => copyPrompts(state.path, state.size, e.target));
+
+  $("saveBtn").addEventListener("click", () => {
+    const input = $("pathName");
+    const name = input.value.trim() || `Path ${state.saved.length + 1}`;
+    const entry = { name, size: state.size, path: state.path.slice() };
+    const existing = state.saved.findIndex(s => s.name === name);
+    if (existing > -1) {
+      state.saved[existing] = entry;
+      activeSaved = existing;
+    } else {
+      state.saved.push(entry);
+      activeSaved = state.saved.length - 1;
+    }
+    input.value = name;
+    const t = $("toast");
+    t.textContent = existing > -1 ? "Updated ✓" : "Saved ✓";
+    setTimeout(() => t.textContent = "", 1400);
+    save(); renderPanels();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
