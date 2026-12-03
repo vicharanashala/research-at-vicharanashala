@@ -4,6 +4,7 @@ Research publications, experiments, and interactive demonstrations from Vicharan
 
 ## Website
 
-The PromptGrid paper and interactive demos are published with GitHub Pages:
+The research index and PromptGrid project page are published with GitHub Pages:
 
-[Open the PromptGrid website](https://vicharanashala.github.io/research-at-vicharanashala/)
+- [Open the research index](https://vicharanashala.github.io/research-at-vicharanashala/)
+- [Open PromptGrid and its paper and games](https://vicharanashala.github.io/research-at-vicharanashala/promptgrid.html)
